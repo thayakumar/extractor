@@ -1,0 +1,6 @@
+body{min-width:290px;max-width:640px;margin:auto;padding:24px;color:#17382e;background:#f6fbf9;font:15px/1.5 system-ui}
+strong{font-size:11px;letter-spacing:2px;color:#006c55}h1{font-size:23px}
+button{cursor:pointer;background:#006c55;color:white;border:0;border-radius:10px;padding:12px;font:inherit}
+button:disabled{opacity:.55}a{color:#00634a;font-weight:650}hr{border:0;border-top:1px solid #ccdcd5;margin:22px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{header{display:none}body{padding:0;background:white;color:black}}
