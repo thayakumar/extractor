@@ -2,25 +2,28 @@
 
 import json
 import re
-import urllib.request
+import http.client
 from http.server import BaseHTTPRequestHandler
 
 
 def _parse_url(url):
-    url = url.strip().rstrip("/")
-    url = re.sub(r"/mobile(/index\.html)?$", "", url)
-    m = re.search(r"https?://[^/]*anyflip\.com/([^/]+/[^/]+)", url)
-    if not m:
-        return None
-    return f"https://online.anyflip.com/{m.group(1)}"
+    m = re.fullmatch(r"https?://(?:(?:online|www)\.)?anyflip\.com/([A-Za-z0-9_-]{1,80}/[A-Za-z0-9_-]{1,80})(?:/mobile(?:/index\.html)?)?/?(?:[?#][^\s]*)?", url.strip())
+    return f"https://online.anyflip.com/{m[1]}" if m else None
 
 
 def _fetch(url):
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    })
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return resp.read().decode("utf-8", errors="replace")
+    conn = http.client.HTTPSConnection("online.anyflip.com", timeout=12)
+    try:
+        conn.request("GET", url.removeprefix("https://online.anyflip.com"))
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("Config unavailable")
+        data = response.read(2097153)
+        if len(data) > 2097152:
+            raise ValueError("Config too large")
+        return data.decode("utf-8", errors="replace")
+    finally:
+        conn.close()
 
 
 def _extract_json(text):
@@ -78,6 +81,8 @@ def _resolve_pages(config, base):
     pages_arr = config.get("fliphtml5_pages", [])
     page_count = _get_page_count(config)
 
+    if not 0 <= page_count <= 300 or len(pages_arr) > 300:
+        raise ValueError("Page limit exceeded")
     resolved = []
     if pages_arr:
         for p in pages_arr:
@@ -97,6 +102,9 @@ def _resolve_pages(config, base):
         for i in range(1, page_count + 1):
             resolved.append(f"{base}/files/large/{i}.webp")
 
+    for page in resolved:
+        if not re.fullmatch(re.escape(base) + r"/files/(?:large|mobile)/[A-Za-z0-9_-]{1,160}\.(?:webp|jpe?g|png)", page):
+            raise ValueError("Unsupported image path")
     return resolved
 
 
@@ -122,11 +130,15 @@ class handler(BaseHTTPRequestHandler):
                 self._json({"error": "Could not parse config.js"}, 500)
                 return
         except Exception as e:
-            self._json({"error": f"Failed to fetch config: {e}"}, 500)
+            self._json({"error": "Failed to fetch config"}, 500)
             return
 
         meta = config.get("meta", {})
-        pages = _resolve_pages(config, base)
+        try:
+            pages = _resolve_pages(config, base)
+        except (ValueError, TypeError, AttributeError):
+            self._json({"error": "Unsupported page list or more than 300 pages"}, 422)
+            return
         bc = config.get("bookConfig")
         bc_title = bc.get("BookTitle", "") if isinstance(bc, dict) else ""
         title = (

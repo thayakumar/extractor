@@ -39,7 +39,7 @@ anyflip2pdf/              ← Vercel project (GitHub: thayakumar/extractor)
 - Requires Playwright headless Chrome to bypass protection
 - Intercepts network responses for page images (`html.scribdassets.com/.../images/{pageNum}-{hash}.jpg`) during scroll
 - Scribd's reported page count includes ad interstitial slots (not real content pages)
-- **Local only** — cannot run on Vercel due to Playwright/browser requirement
+- Local scripts use Playwright. Vercel also exposes POST `/api/scribd` via Puppeteer and Chromium (300 second configuration). Cloud requests can fail. Use the official Download option whenever available. See extension/README.md.
 
 ## Key decisions
 
