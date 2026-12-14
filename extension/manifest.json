@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Extractor • Export companion",
+  "description": "Find Scribd’s official Download option or print your own text files locally.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting"],
+  "icons": {"16":"16.png","48":"48.png","128":"128.png"},
+  "action": {"default_popup":"popup.html","default_title":"Extractor export options"}
+}

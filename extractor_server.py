@@ -42,20 +42,18 @@ jobs = {}
 
 # ── AnyFlip ────────────────────────────────────────────────────
 
+from api.config import _parse_url, _fetch, _resolve_pages
+from api.proxy import _try_fetch
+
+
 def anyflip_convert(job_id, url):
     job = jobs[job_id]
     try:
-        url = url.strip().rstrip("/")
-        m = re.search(r"https?://[^/]*anyflip\.com/([^/]+/[^/]+)", url)
-        if not m:
+        base = _parse_url(url)
+        if not base:
             raise ValueError("Not a valid AnyFlip URL")
-        base = f"https://online.anyflip.com/{m.group(1)}"
-
         job["status"] = "fetching_config"
-        config_url = f"{base}/mobile/javascript/config.js"
-        req = urllib.request.Request(config_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            text = resp.read().decode("utf-8", errors="replace")
+        text = _fetch(f"{base}/mobile/javascript/config.js")
 
         cm = re.search(r"var\s+htmlConfig\s*=\s*(\{.+\})\s*;?\s*$", text, re.DOTALL)
         if not cm:
@@ -67,22 +65,20 @@ def anyflip_convert(job_id, url):
 
         meta = config.get("meta", {})
         title = meta.get("title", "flipbook")
-        filenames = [p["n"][0] for p in pages if p.get("n")]
+        filenames = _resolve_pages(config, base)
 
         job["title"] = title
         job["total"] = len(filenames)
         job["status"] = "downloading"
 
-        large_base = f"{base}/files/large"
+
 
         with tempfile.TemporaryDirectory() as tmpdir:
             results = {}
 
             def dl(args):
                 i, fname = args
-                r = urllib.request.Request(f"{large_base}/{fname}", headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(r, timeout=60) as resp:
-                    data = resp.read()
+                data, _ = _try_fetch(fname)
                 path = os.path.join(tmpdir, f"{i:04d}.webp")
                 with open(path, "wb") as f:
                     f.write(data)
@@ -381,7 +377,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             url = body.get("url", "")
             source = body.get("source", "")
 
-            if source == "anyflip" and "anyflip.com" not in url:
+            if source not in ("anyflip", "scribd") or not isinstance(url, str):
+                self._json({"error": "Invalid request"}, 400)
+                return
+            if source == "anyflip" and not _parse_url(url):
                 self._json({"error": "Not an AnyFlip URL"}, 400)
                 return
             if source == "scribd" and "scribd.com" not in url:
@@ -799,7 +798,7 @@ class ReusableServer(socketserver.TCPServer):
 
 
 def main():
-    with ReusableServer(("", PORT), Handler) as httpd:
+    with ReusableServer(("127.0.0.1", PORT), Handler) as httpd:
         url = f"http://localhost:{PORT}"
         print(f"\n  Document Extractor  running at  {url}")
         print(f"  PDFs saved to  {OUTPUT_DIR}")

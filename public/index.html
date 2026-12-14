@@ -186,10 +186,14 @@ body { font-family: var(--font); background: var(--bg); color: var(--fg); min-he
     </button>
   </div>
 
-  <div id="scribd-disabled" class="disabled-note" hidden>
-    Scribd may block cloud requests via Cloudflare. If it fails, run
-    <code style="font-family:var(--mono);background:var(--surface);padding:2px 6px;border-radius:4px">python3 extractor_server.py</code> locally for guaranteed results.
-  </div>
+  <section style="margin:16px 0;line-height:1.6;font-size:15px">
+    <details><summary style="cursor:pointer;font-weight:bold">Extractor for Chrome &amp; Edge</summary>
+      <p>Find Scribd’s official Download button or print your own .txt file to PDF locally. No Python required. Restricted documents are unsupported.</p>
+      <p><a href="/extractor-1.0.0.zip" download style="color:inherit">Download extension ZIP · v1.0.0</a>. Unzip it. In chrome://extensions or edge://extensions enable Developer mode, choose Load unpacked and select the folder with manifest.json. Installation is manual.</p>
+    </details>
+    <p id="scribd-disabled" hidden>Prefer the official Download menu on <a style="color:inherit" href="https://www.scribd.com/">Scribd</a>. Cloud conversion may fail. If export is unavailable, ask the publisher.</p>
+    <label><input type="checkbox" id="authorized"> I have permission and the platform allows this export.</label>
+  </section>
 
   <div class="input-row">
     <input id="inp" type="url" autofocus>
@@ -314,6 +318,11 @@ async function runAnyflipVercel(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
+        if (img.naturalWidth * img.naturalHeight > 16000000) {
+          URL.revokeObjectURL(img.src);
+          reject(new Error('Image dimensions too large'));
+          return;
+        }
         const c = document.createElement('canvas');
         c.width = img.naturalWidth;
         c.height = img.naturalHeight;
@@ -629,6 +638,7 @@ function normalizeUrl(raw) {
 }
 
 async function run() {
+  if (!$('authorized').checked) return fail('Confirm export permission first.');
   const url = normalizeUrl($('inp').value);
   if (!url) { $('inp').focus(); return; }
 
